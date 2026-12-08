@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Routine Tracker</title>
+<style>
+:root{
+  --bg:#eef1f6; --panel:#ffffff; --ink:#14213d; --muted:#5b6784; --line:#d9deea;
+  --accent:#0f8b8d; --accent-ink:#ffffff; --amber:#e9a23b; --coral:#d1495b;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0f1626; --panel:#18223a; --ink:#e8ecf6; --muted:#9aa6c4; --line:#2a3656; --accent:#35b7b9; --accent-ink:#0f1626;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Avenir Next","Segoe UI",system-ui,sans-serif;line-height:1.45}
+.wrap{max-width:960px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+h1{font-size:1.7rem;margin:0;letter-spacing:-.02em}
+.date{color:var(--muted);font-size:.95rem}
+.grid{display:grid;grid-template-columns:1.3fr 1fr;gap:16px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+h2{font-size:1.05rem;margin:0 0 12px}
+.summary{display:flex;align-items:center;gap:14px}
+.ring{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;font-weight:700;
+  background:conic-gradient(var(--accent) calc(var(--p)*1%),var(--line) 0)}
+.ring span{background:var(--panel);width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:.95rem}
+.task{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}
+.task:last-child{border-bottom:0}
+.task input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent);flex:none}
+.task .time{font-variant-numeric:tabular-nums;color:var(--muted);width:56px;flex:none;font-size:.92rem}
+.task .name{flex:1;min-width:0;overflow-wrap:anywhere}
+.task.done .name{text-decoration:line-through;color:var(--muted)}
+.tag{font-size:.75rem;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+.streak{font-size:.8rem;color:var(--amber);font-weight:600;white-space:nowrap}
+button{font:inherit;cursor:pointer;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:6px 12px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+button.danger{color:var(--coral)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+label{display:block;font-size:.85rem;color:var(--muted);margin:10px 0 4px}
+input[type=text],input[type=time],select{width:100%;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+.row{display:flex;gap:10px}.row>div{flex:1}
+.days{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.days label{margin:0;display:flex}
+.days input{position:absolute;opacity:0;pointer-events:none}
+.days span{padding:6px 10px;border-radius:9px;border:1px solid var(--line);cursor:pointer;font-size:.85rem;color:var(--muted)}
+.days input:checked+span{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.days input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.chart{display:flex;align-items:flex-end;gap:8px;height:130px}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:.75rem;color:var(--muted)}
+.bar i{display:block;width:100%;border-radius:6px 6px 0 0;background:var(--accent);min-height:3px}
+.bar.today i{background:var(--amber)}
+.manage{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:.92rem}
+.manage:last-child{border-bottom:0}
+.manage .name{flex:1;min-width:0;overflow-wrap:anywhere}
+.empty{color:var(--muted);padding:8px 0}
+.foot{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Routine Tracker</h1>
+      <div class="date" id="today-label"></div>
+    </div>
+    <div class="foot">
+      <button id="export">Export backup</button>
+      <button id="import">Import backup</button>
+      <input type="file" id="file" accept="application/json" hidden>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div>
+      <section class="panel">
+        <div class="summary">
+          <div class="ring" id="ring" style="--p:0"><span id="ring-text">0%</span></div>
+          <div>
+            <h2 style="margin:0">Today</h2>
+            <div class="date" id="today-count"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Today's checklist</h2>
+        <div id="today-list"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Last 7 days</h2>
+        <div class="chart" id="chart" aria-label="Completion over the last 7 days"></div>
+      </section>
+    </div>
+
+    <div>
+      <section class="panel">
+        <h2 id="form-title">Add a routine</h2>
+        <form id="form" autocomplete="off">
+          <input type="hidden" id="f-id">
+          <label for="f-name">Name</label>
+          <input type="text" id="f-name" placeholder="Lunch, Gym, Study block" required maxlength="60">
+          <div class="row">
+            <div>
+              <label for="f-time">Time</label>
+              <input type="time" id="f-time" value="08:00" required>
+            </div>
+            <div>
+              <label for="f-cat">Category</label>
+              <select id="f-cat">
+                <option>Food</option><option>Fitness</option><option>Study</option>
+                <option>Health</option><option>Work</option><option>Personal</option>
+              </select>
+            </div>
+          </div>
+          <label>Repeat on</label>
+          <div class="days" id="f-days"></div>
+          <div class="actions">
+            <button type="submit" class="primary" id="f-save">Add routine</button>
+            <button type="button" id="f-cancel" hidden>Cancel edit</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h2>Your routines</h2>
+        <div id="manage-list"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+const DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const KEY = "routine-tracker-v1";
+let state = load();
+
+function load(){
+  try{
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if(s && Array.isArray(s.routines) && s.log) return s;
+  }catch(e){}
+  return {
+    routines:[
+      {id:uid(),name:"Breakfast",time:"08:00",cat:"Food",days:[0,1,2,3,4,5,6]},
+      {id:uid(),name:"Gym",time:"18:00",cat:"Fitness",days:[1,2,3,4,5]},
+      {id:uid(),name:"Study block",time:"20:00",cat:"Study",days:[1,2,3,4,5,6]}
+    ],
+    log:{}
+  };
+}
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
+}
+function uid(){ return Math.random().toString(36).slice(2,10); }
+function dkey(d){
+  const m = String(d.getMonth()+1).padStart(2,"0"), day = String(d.getDate()).padStart(2,"0");
+  return d.getFullYear()+"-"+m+"-"+day;
+}
+function daysAgo(n){ const d = new Date(); d.setHours(12,0,0,0); d.setDate(d.getDate()-n); return d; }
+function isDone(key,id){ return !!(state.log[key] && state.log[key][id]); }
+function scheduled(day){ return state.routines.filter(r=>r.days.includes(day.getDay())); }
+
+function streak(r){
+  let n = 0;
+  for(let i=0;i<365;i++){
+    const d = daysAgo(i);
+    if(!r.days.includes(d.getDay())) continue;
+    if(isDone(dkey(d),r.id)) n++;
+    else if(i===0) continue;
+    else break;
+  }
+  return n;
+}
+
+function el(tag, props, children){
+  const e = document.createElement(tag);
+  Object.assign(e, props||{});
+  (children||[]).forEach(c=>e.append(c));
+  return e;
+}
+
+function renderToday(){
+  const today = daysAgo(0), key = dkey(today);
+  document.getElementById("today-label").textContent =
+    today.toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  const list = scheduled(today).sort((a,b)=>a.time.localeCompare(b.time));
+  const box = document.getElementById("today-list");
+  box.innerHTML = "";
+  if(!list.length){ box.append(el("div",{className:"empty",textContent:"Nothing scheduled today. Add a routine to get started."})); }
+  let done = 0;
+  list.forEach(r=>{
+    const d = isDone(key,r.id); if(d) done++;
+    const cb = el("input",{type:"checkbox",checked:d,ariaLabel:"Mark "+r.name+" done"});
+    cb.addEventListener("change",()=>{
+      state.log[key] = state.log[key] || {};
+      if(cb.checked) state.log[key][r.id] = true; else delete state.log[key][r.id];
+      save(); renderAll();
+    });
+    const s = streak(r);
+    const row = el("div",{className:"task"+(d?" done":"")},[
+      cb,
+      el("span",{className:"time",textContent:r.time}),
+      el("span",{className:"name",textContent:r.name}),
+      el("span",{className:"tag",textContent:r.cat}),
+      el("span",{className:"streak",textContent:s>1 ? s+"-day streak" : ""})
+    ]);
+    box.append(row);
+  });
+  const pct = list.length ? Math.round(done/list.length*100) : 0;
+  document.getElementById("ring").style.setProperty("--p",pct);
+  document.getElementById("ring-text").textContent = pct+"%";
+  document.getElementById("today-count").textContent = done+" of "+list.length+" done";
+}
+
+function renderChart(){
+  const box = document.getElementById("chart");
+  box.innerHTML = "";
+  for(let i=6;i>=0;i--){
+    const d = daysAgo(i), key = dkey(d), list = scheduled(d);
+    const done = list.filter(r=>isDone(key,r.id)).length;
+    const pct = list.length ? Math.round(done/list.length*100) : 0;
+    const bar = el("i"); bar.style.height = pct+"%";
+    box.append(el("div",{className:"bar"+(i===0?" today":""),title:pct+"%"},[
+      el("span",{textContent:pct+"%"}), bar, el("span",{textContent:DAYS[d.getDay()]})
+    ]));
+  }
+}
+
+function renderManage(){
+  const box = document.getElementById("manage-list");
+  box.innerHTML = "";
+  if(!state.routines.length){ box.append(el("div",{className:"empty",textContent:"No routines yet."})); return; }
+  [...state.routines].sort((a,b)=>a.time.localeCompare(b.time)).forEach(r=>{
+    const edit = el("button",{textContent:"Edit"});
+    edit.addEventListener("click",()=>startEdit(r.id));
+    const del = el("button",{textContent:"Delete",className:"danger"});
+    del.addEventListener("click",()=>{
+      if(!confirm("Delete \""+r.name+"\"?")) return;
+      state.routines = state.routines.filter(x=>x.id!==r.id);
+      save(); resetForm(); renderAll();
+    });
+    const when = r.days.length===7 ? "Every day" : r.days.map(n=>DAYS[n]).join(", ");
+    box.append(el("div",{className:"manage"},[
+      el("span",{className:"time",textContent:r.time}),
+      el("span",{className:"name",textContent:r.name+" ("+r.cat+", "+when+")"}),
+      edit, del
+    ]));
+  });
+}
+
+function renderAll(){ renderToday(); renderChart(); renderManage(); }
+
+/* form */
+const daysBox = document.getElementById("f-days");
+DAYS.forEach((n,i)=>{
+  const cb = el("input",{type:"checkbox",value:i,checked:true});
+  daysBox.append(el("label",{},[cb,el("span",{textContent:n})]));
+});
+function selectedDays(){ return [...daysBox.querySelectorAll("input:checked")].map(c=>+c.value); }
+function setDays(arr){ daysBox.querySelectorAll("input").forEach(c=>c.checked = arr.includes(+c.value)); }
+
+function resetForm(){
+  document.getElementById("form").reset();
+  document.getElementById("f-id").value = "";
+  setDays([0,1,2,3,4,5,6]);
+  document.getElementById("form-title").textContent = "Add a routine";
+  document.getElementById("f-save").textContent = "Add routine";
+  document.getElementById("f-cancel").hidden = true;
+}
+function startEdit(id){
+  const r = state.routines.find(x=>x.id===id); if(!r) return;
+  document.getElementById("f-id").value = r.id;
+  document.getElementById("f-name").value = r.name;
+  document.getElementById("f-time").value = r.time;
+  document.getElementById("f-cat").value = r.cat;
+  setDays(r.days);
+  document.getElementById("form-title").textContent = "Edit routine";
+  document.getElementById("f-save").textContent = "Save changes";
+  document.getElementById("f-cancel").hidden = false;
+  document.getElementById("f-name").focus();
+}
+document.getElementById("f-cancel").addEventListener("click",resetForm);
+document.getElementById("form").addEventListener("submit",e=>{
+  e.preventDefault();
+  const days = selectedDays();
+  if(!days.length){ alert("Pick at least one day."); return; }
+  const data = {
+    name:document.getElementById("f-name").value.trim(),
+    time:document.getElementById("f-time").value,
+    cat:document.getElementById("f-cat").value,
+    days
+  };
+  if(!data.name) return;
+  const id = document.getElementById("f-id").value;
+  if(id){ Object.assign(state.routines.find(x=>x.id===id), data); }
+  else { state.routines.push({id:uid(),...data}); }
+  save(); resetForm(); renderAll();
+});
+
+/* backup */
+document.getElementById("export").addEventListener("click",()=>{
+  const a = el("a",{href:URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:"application/json"})),download:"routine-backup.json"});
+  a.click(); URL.revokeObjectURL(a.href);
+});
+document.getElementById("import").addEventListener("click",()=>document.getElementById("file").click());
+document.getElementById("file").addEventListener("change",e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const rd = new FileReader();
+  rd.onload = ()=>{
+    try{
+      const s = JSON.parse(rd.result);
+      if(!Array.isArray(s.routines) || typeof s.log !== "object") throw 0;
+      state = s; save(); resetForm(); renderAll();
+    }catch(err){ alert("This file is not a valid routine backup."); }
+  };
+  rd.readAsText(f); e.target.value = "";
+});
+
+resetForm();
+renderAll();
+</script>
+</body>
+</html>
